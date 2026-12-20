@@ -1297,19 +1297,20 @@ describe("subtitle dropdown ARIA roles and roving tabindex", () => {
         '[role="button"], [role="menuitemcheckbox"], [role="switch"]'
       ),
     ];
-    // 菜单内恰有 4 个弹层触发项：translate_service/ai_segmentation/
-    // ai_enhanced_context 三个 Select + terminology_tables MultiSelect
+    // 菜单内恰有 5 个弹层触发项：translate_service/ai_segmentation/
+    // ai_enhanced_context/subtitle_layout 四个 Select + terminology_tables MultiSelect
     // （术语目录为空仍渲染，禁用态同为弹层触发项）。
     const triggerLabels = [
       "translate_service",
       "terminology_tables",
       "ai_segmentation",
       "ai_enhanced_context",
+      "subtitle_layout",
     ];
     const popupRows = rows.filter(
       (item) => item.getAttribute("aria-haspopup") !== null
     );
-    expect(popupRows.length).toBe(4);
+    expect(popupRows.length).toBe(triggerLabels.length);
     for (const item of popupRows) {
       expect(
         triggerLabels.some((label) => item.textContent.includes(label))
@@ -1616,4 +1617,22 @@ describe("subtitle terminology MultiSelect", () => {
     expect(styles[1].textContent).toContain("data-kt-focus-silent");
     view.cleanup();
   });
+});
+
+test("offers layout only for bilingual captions and sends a single preference", () => {
+  const view = renderMenus();
+  const trigger = () =>
+    [...view.container.querySelectorAll('[aria-haspopup="listbox"]')].find(
+      (el) => el.textContent.includes("subtitle_layout")
+    );
+  expect(trigger().textContent).toContain("subtitle_layout_stacked");
+  act(() => trigger().click());
+  act(() => view.container.querySelectorAll('[role="option"]')[1].click());
+  expect(view.updateSetting).toHaveBeenCalledWith({
+    name: "youtubeLayout",
+    value: "split",
+  });
+  view.rerender({ formData: { isBilingual: false, youtubeLayout: "split" } });
+  expect(trigger()).toBeUndefined();
+  view.cleanup();
 });

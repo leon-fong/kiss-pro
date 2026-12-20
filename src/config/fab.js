@@ -7,11 +7,17 @@ export const FAB_CLICK_ACTION_TRANSLATE = 1;
 export const FAB_CLICK_ACTION_POPUP = 2;
 
 export const DEFAULT_FAB = {
+  isHide: true,
   hideExceptionList: "",
   halfHide: true,
   opacity: 1,
   size: 56,
 };
+
+// 旧配置可能只保存了位置或外观，显式选择「显示」时保留 false。
+export function isFabHidden(config) {
+  return config?.isHide ?? DEFAULT_FAB.isHide;
+}
 
 // Older stored configurations do not contain appearance preferences.
 export function normalizeFabAppearance(config) {

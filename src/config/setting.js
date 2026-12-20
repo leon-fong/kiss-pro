@@ -3,6 +3,7 @@
  * @description 应用默认全局设置定义模块。定义快捷键、默认输入框即时翻译规则、划词翻译与词典面板配置、字幕样式及同步 WebDAV 基础结构。
  */
 
+import { normalizeSubtitleLayouts } from "./subtitleLayout";
 import { DEFAULT_TRANBOX_FONT_SIZE } from "./tranboxFont";
 import { DEFAULT_TRANBTN } from "./tranbtn";
 import { LogLevel } from "../libs/log";
@@ -202,6 +203,8 @@ export const OPT_ENHANCE_MOBILE_OFF = "mobile_off"; // 移动端浏览器中默�
 
 // --- 字幕翻译核心配置 ---
 export const DEFAULT_SUBTITLE_SETTING = {
+  layoutBySite: normalizeSubtitleLayouts(),
+  abcIviewEnabled: false, // ABC 原生 CC 由用户主动启用，不改变 YouTube 的设置
   enabled: true, // 是否自动开启视频字幕翻译功能
   apiSlug: OPT_TRANS_MICROSOFT, // 默认的字幕翻译接口
   segSlug: "-", // 智能 AI 断句/字幕合并的算法选择 ("-" 表示禁用 AI 段落合并)

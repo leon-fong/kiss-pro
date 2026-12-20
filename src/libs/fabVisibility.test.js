@@ -27,8 +27,10 @@ describe("FAB page visibility", () => {
     }
   );
 
-  test("shows the FAB when a legacy configuration has no hide preference", () => {
-    expect(isFabHiddenOnPage(undefined, "https://example.com/")).toBe(false);
-    expect(isFabHiddenOnPage({}, "https://example.com/")).toBe(false);
+  test("hides by default and still honors exceptions without a saved preference", () => {
+    const href = "https://example.com/";
+    expect(isFabHiddenOnPage(undefined, href)).toBe(true);
+    expect(isFabHiddenOnPage({ size: 64 }, href)).toBe(true);
+    expect(isFabHiddenOnPage({ hideExceptionList: "*" }, href)).toBe(false);
   });
 });

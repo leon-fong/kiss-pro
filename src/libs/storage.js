@@ -36,6 +36,7 @@ import {
   KV_RULES_KEY,
   KV_WORDS_KEY,
 } from "../config";
+import { normalizeSubtitleLayouts } from "../config/subtitleLayout";
 import { resolveIconStyle } from "../styles/iconStyleStore";
 import { resolveIconColorHex } from "../styles/m3";
 import { isExt, isGm } from "./client";
@@ -543,6 +544,13 @@ const mergeSettingWithDefault = (setting) => {
   const mergedSetting = {
     ...DEFAULT_SETTING,
     ...(setting || {}),
+    subtitleSetting: {
+      ...DEFAULT_SETTING.subtitleSetting,
+      ...setting?.subtitleSetting,
+      layoutBySite: normalizeSubtitleLayouts(
+        setting?.subtitleSetting?.layoutBySite
+      ),
+    },
     tranboxSetting: {
       ...DEFAULT_TRANBOX_SETTING,
       ...(setting?.tranboxSetting || {}),

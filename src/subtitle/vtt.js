@@ -13,7 +13,7 @@ import { decodeHTMLEntities } from "../libs/html.js";
  * @param {string} timestamp - VTT时间戳字符串
  * @returns {number} - 转换后的总毫秒数数值
  */
-function parseTimestampToMilliseconds(timestamp) {
+export function parseTimestampToMilliseconds(timestamp) {
   // WebVTT 结束时间戳后面可能附带 cue settings（如 "00:00:02.5 align:start position:10.5%"），
   // 仅取首个空白分隔的时间 token，避免设置项干扰小数补位或小数点拆分。
   const ts = timestamp.trim().split(/\s+/)[0] || "";

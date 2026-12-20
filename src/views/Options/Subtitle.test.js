@@ -98,6 +98,30 @@ function setSliderValue(input, value) {
   });
 }
 
+test.each(["chrome", "edge"])(
+  "ABC iview is opt-in on %s and writes only its own setting",
+  (client) => {
+    const previous = process.env.REACT_APP_CLIENT;
+    process.env.REACT_APP_CLIENT = client;
+    const view = renderSubtitle();
+    try {
+      const input = view.container.querySelector(
+        'input[aria-label="ABC iview"]'
+      );
+      expect(input.checked).toBe(false);
+      expect(view.container.textContent).toContain("abc_iview_help");
+      act(() => input.click());
+      expect(view.updateSubtitle).toHaveBeenCalledWith({
+        abcIviewEnabled: true,
+      });
+    } finally {
+      view.unmount();
+      if (previous === undefined) delete process.env.REACT_APP_CLIENT;
+      else process.env.REACT_APP_CLIENT = previous;
+    }
+  }
+);
+
 describe("YouTube ASR settings", () => {
   const previousClient = process.env.REACT_APP_CLIENT;
   afterEach(() => {
@@ -970,4 +994,38 @@ describe("hover lookup dismissal settings", () => {
     expect(termSection.querySelector(".kt-settings-card")).not.toBeNull();
     view.unmount();
   });
+});
+
+test("YouTube layout writes a single site and disables order only in split or mono", () => {
+  const view = renderSubtitle();
+  const split = view.container.querySelector(
+    '[aria-label="subtitle_layout_split"]'
+  );
+  expect(
+    view.container.querySelector('[aria-label="original_first"]').disabled
+  ).toBe(false);
+  act(() => split.click());
+  expect(view.updateSubtitle).toHaveBeenCalledWith({
+    layoutBySite: { youtube: "split" },
+  });
+  view.unmount();
+  for (const bilingual of [true, false]) {
+    const next = renderSubtitle({
+      layoutBySite: { youtube: "split" },
+      displayOrder: "translation-first",
+      isBilingual: bilingual,
+    });
+    expect(
+      !!next.container.querySelector('[aria-label="subtitle_layout"]')
+    ).toBe(bilingual);
+    const order = next.container.querySelector(
+      '[aria-label="translation_first"]'
+    );
+    expect(order.disabled).toBe(true);
+    expect(order.getAttribute("aria-checked")).toBe("true");
+    expect(
+      next.container.textContent.includes("This is an example subtitle")
+    ).toBe(bilingual);
+    next.unmount();
+  }
 });

@@ -10,6 +10,7 @@ import {
 } from "../styles/iconStyleStore";
 import * as iconStyleStore from "../styles/iconStyleStore";
 import * as m3Module from "../styles/m3";
+import { useSubtitle } from "./Subtitle";
 import { SettingProvider, useSetting } from "./Setting";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,7 +35,7 @@ describe("settings persistence results", () => {
   let settings;
 
   function Probe() {
-    settings = useSetting();
+    settings = { ...useSetting(), ...useSubtitle() };
     return null;
   }
 
@@ -72,6 +73,22 @@ describe("settings persistence results", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  test("layout edit preserves a concurrent subtitle position and other site preferences", () => {
+    settings.updateSubtitle({ layoutBySite: { youtube: "split" } });
+    const reduce = mockUpdate.mock.calls[0][0];
+    const result = reduce({
+      ...mockSetting,
+      subtitleSetting: {
+        positionRatio: 0.2,
+        layoutBySite: { abcIview: "split", future: "custom" },
+      },
+    });
+    expect(result.subtitleSetting).toMatchObject({
+      positionRatio: 0.2,
+      layoutBySite: { abcIview: "split", future: "custom", youtube: "split" },
+    });
   });
 
   test("returns the actual update promise and preserves a persistence rejection", async () => {

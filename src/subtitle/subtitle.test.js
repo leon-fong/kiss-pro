@@ -1,11 +1,32 @@
-import { persistSubtitlePosition, runSubtitle } from "./subtitle.js";
-import { saveEdit } from "../libs/storage.js";
+import { startAbcIview } from "./AbcIviewCaptionProvider";
+import { injectJs } from "../injectors";
+import { browser } from "../libs/browser";
+
+import { subscribeStorageInvalidation } from "../libs/storageEvents";
+import {
+  persistYouTubeLayout,
+  persistSubtitlePosition,
+  runSubtitle,
+} from "./subtitle.js";
+import { getSettingWithDefault, saveEdit } from "../libs/storage.js";
 import { logger } from "../libs/log.js";
 import { STOKEY_SETTING } from "../config/storage.js";
 import { YouTubeInitializer } from "./YouTubeCaptionProvider.js";
 
+jest.mock("../libs/storageEvents", () => ({
+  subscribeStorageInvalidation: jest.fn(),
+}));
+jest.mock("./AbcIviewCaptionProvider", () => ({ startAbcIview: jest.fn() }));
+jest.mock("../libs/browser", () => ({
+  browser: {
+    storage: {
+      onChanged: { addListener: jest.fn(), removeListener: jest.fn() },
+    },
+  },
+}));
 jest.mock("../libs/storage.js", () => ({
   saveEdit: jest.fn(),
+  getSettingWithDefault: jest.fn(),
 }));
 
 jest.mock("../libs/log.js", () =>
@@ -39,6 +60,20 @@ describe("persistSubtitlePosition", () => {
     saveEdit.mockImplementation(async (_key, update) => {
       setting = update(setting);
       return { value: setting, changed: true };
+    });
+  });
+
+  test("layout writes rebase on the latest site preferences", async () => {
+    setting = {
+      subtitleSetting: {
+        positionRatio: 0.2,
+        layoutBySite: { future: "custom", abcIview: "split" },
+      },
+    };
+    await persistYouTubeLayout("split");
+    expect(setting.subtitleSetting).toEqual({
+      positionRatio: 0.2,
+      layoutBySite: { future: "custom", abcIview: "split", youtube: "split" },
     });
   });
 
@@ -143,6 +178,49 @@ describe("runSubtitle", () => {
     }
   );
 
+  test("watches only changed appearance fields and drops late reads after cleanup", async () => {
+    const subtitleSetting = {
+      enabled: true,
+      apiSlug: "selected",
+      isBilingual: true,
+      layoutBySite: { youtube: "stacked" },
+    };
+    await runSubtitle({
+      href: "https://www.youtube.com/watch?v=video-1",
+      setting: {
+        subtitleSetting,
+        transApis: [{ apiSlug: "selected", apiType: "Microsoft" }],
+      },
+    });
+    const apply = jest.fn();
+    const unsubscribe = jest.fn();
+    subscribeStorageInvalidation.mockReturnValue(unsubscribe);
+    const stop = YouTubeInitializer.mock.calls[0][0].watchAppearance(apply);
+    const refresh = subscribeStorageInvalidation.mock.calls[0][1];
+    getSettingWithDefault.mockResolvedValue({
+      subtitleSetting: { ...subtitleSetting, positionRatio: 0.3 },
+    });
+    await refresh();
+    expect(apply).not.toHaveBeenCalled();
+    getSettingWithDefault.mockResolvedValueOnce({
+      subtitleSetting: {
+        ...subtitleSetting,
+        layoutBySite: { youtube: "split" },
+        originStyle: "color: red",
+      },
+    });
+    await refresh();
+    expect(apply).toHaveBeenCalledWith({
+      layoutBySite: { youtube: "split", abcIview: "split" },
+      originStyle: "color: red",
+    });
+    const pending = refresh();
+    stop();
+    await pending;
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
   test("starts only the selected available service with the aligned runtime slug", () => {
     const selected = { apiSlug: "selected", apiType: "Microsoft" };
     const other = { apiSlug: "other", apiType: "Google" };
@@ -161,5 +239,54 @@ describe("runSubtitle", () => {
         transApis: [other, selected],
       })
     );
+  });
+});
+
+describe("ABC iview opt-in", () => {
+  const original = process.env.REACT_APP_CLIENT;
+  const href = "https://iview.abc.net.au/video/ABC1";
+  const setting = {
+    subtitleSetting: { enabled: true, abcIviewEnabled: true },
+    transApis: [],
+  };
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.REACT_APP_CLIENT = "chrome";
+  });
+  afterEach(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    if (original === undefined) delete process.env.REACT_APP_CLIENT;
+    else process.env.REACT_APP_CLIENT = original;
+  });
+
+  test("old preferences, other origins and userscripts cannot start ABC or inject YouTube", async () => {
+    await runSubtitle({
+      href,
+      setting: { subtitleSetting: { enabled: true } },
+    });
+    await runSubtitle({
+      href: "https://iview.abc.net.au.example.com/video/ABC1",
+      setting,
+    });
+    await runSubtitle({ href: href.replace("https:", "http:"), setting });
+    await runSubtitle({ href, setting, isUserscript: true });
+    expect(startAbcIview).not.toHaveBeenCalled();
+    expect(injectJs).not.toHaveBeenCalled();
+  });
+  test("shows missing service state and stops on live settings changes", async () => {
+    const provider = { destroy: jest.fn(), update: jest.fn() };
+    startAbcIview.mockReturnValue(provider);
+    await runSubtitle({ href, setting });
+    expect(startAbcIview).toHaveBeenCalledWith(
+      expect.objectContaining({ apiSetting: undefined, autoTranslate: true })
+    );
+    expect(injectJs).not.toHaveBeenCalled();
+    const changed = browser.storage.onChanged.addListener.mock.calls[0][0];
+    getSettingWithDefault.mockResolvedValue({
+      subtitleSetting: { enabled: false, abcIviewEnabled: true },
+    });
+    changed({ [STOKEY_SETTING]: {} }, "local");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(provider.destroy).toHaveBeenCalledTimes(1);
   });
 });

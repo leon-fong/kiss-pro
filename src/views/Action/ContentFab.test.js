@@ -103,7 +103,8 @@ describe.each(["document", "shadow root"])("ContentFab in %s", (context) => {
     updateFab = jest.fn().mockResolvedValue();
     onClose = jest.fn();
     onVisibilityChange = jest.fn();
-    useFab.mockReturnValue({ fab: {}, updateFab });
+    // 常规菜单交互从用户已开启悬浮按钮的状态开始。
+    useFab.mockReturnValue({ fab: { isHide: false }, updateFab });
     jest.spyOn(window, "alert").mockImplementation(() => {});
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -469,25 +470,28 @@ describe.each(["document", "shadow root"])("ContentFab in %s", (context) => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test("a temporarily shown FAB can restore the always-show preference", async () => {
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });
-    useFab.mockReturnValue({ fab: { isHide: true }, updateFab });
-    render({ isHide: true });
-    clickFab();
-    const toggle = menuItems().at(-1);
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(toggle.textContent).toBe("fab_always_show");
-    expect(toggle.querySelector(".MuiListItemIcon-root")).not.toBeNull();
-    expect(toggle.querySelector("input")).toBeNull();
+  test.each([{}, { isHide: true }])(
+    "a temporarily shown FAB can restore always-show from %j",
+    async (stored) => {
+      Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });
+      useFab.mockReturnValue({ fab: stored, updateFab });
+      render({ isHide: true });
+      clickFab();
+      const toggle = menuItems().at(-1);
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+      expect(toggle.textContent).toBe("fab_always_show");
+      expect(toggle.querySelector(".MuiListItemIcon-root")).not.toBeNull();
+      expect(toggle.querySelector("input")).toBeNull();
 
-    await act(async () => toggle.click());
+      await act(async () => toggle.click());
 
-    expect(updateFab).toHaveBeenCalledWith({ isHide: false });
-    expect(onVisibilityChange).toHaveBeenCalledWith(false);
-    expect(window.alert).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(menuItems()).toHaveLength(0);
-  });
+      expect(updateFab).toHaveBeenCalledWith({ isHide: false });
+      expect(onVisibilityChange).toHaveBeenCalledWith(false);
+      expect(window.alert).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(menuItems()).toHaveLength(0);
+    }
+  );
 
   test("keeps the FAB and menu available if saving the preference fails", async () => {
     Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });

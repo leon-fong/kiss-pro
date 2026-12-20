@@ -1,3 +1,4 @@
+import { normalizeSubtitleLayouts } from "../config/subtitleLayout";
 import { logger } from "../libs/log.js";
 import { subscribeStorageInvalidation } from "../libs/storageEvents";
 import {
@@ -101,6 +102,7 @@ export class YouTubeCaptionProvider {
   #translationError = false;
   #ccBlocked = false;
   #boundPlayer = null;
+  #boundVideo = null;
   #boundCc = null;
   #lastCc = null;
   #observedVideoId = null;
@@ -184,6 +186,7 @@ export class YouTubeCaptionProvider {
     this.#defaultTermsList = [...(setting.termsList || [])];
     this.#setting = {
       ...setting,
+      layoutBySite: normalizeSubtitleLayouts(setting.layoutBySite),
       autoTranslate: this.#defaultAutoTranslate,
       onSubtitlePositionChange: (positionRatio) => {
         this.#setting.positionRatio = positionRatio;
@@ -378,6 +381,16 @@ export class YouTubeCaptionProvider {
       window.addEventListener(name, handler);
       this.#cleanups.push(() => window.removeEventListener(name, handler));
     }
+    if (this.#setting.watchAppearance) {
+      this.#cleanups.push(
+        this.#setting.watchAppearance((patch) => {
+          if (this.#disposed) return;
+          Object.assign(this.#setting, patch);
+          this.#managerInstance?.updateSetting(patch);
+          this.#playerUi.updateMenuProps();
+        })
+      );
+    }
     const handleTerminologyChange = () => {
       Promise.resolve(readTableDirectory?.())
         .then((tables) => {
@@ -461,6 +474,7 @@ export class YouTubeCaptionProvider {
     this.#activeTrackKey = null;
     this.#aiChunkScheduler = null;
     this.#boundPlayer = null;
+    this.#boundVideo = null;
     this.#boundCc = null;
     this.#lastCc = null;
     this.#observedVideoId = null;
@@ -505,7 +519,8 @@ export class YouTubeCaptionProvider {
       this.#observedCacheMode = cacheMode;
     }
     if (!videoId || !player) return;
-    if (player !== this.#boundPlayer) {
+    const video = this.#videoEl;
+    if (player !== this.#boundPlayer || video !== this.#boundVideo) {
       this.#seekCleanup?.();
       this.#acquirer.cancel();
       this.#acquisitionVersion++;
@@ -518,12 +533,45 @@ export class YouTubeCaptionProvider {
       this.#playerUi.removeToggleButton();
       this.#adObserver?.disconnect();
       this.#boundPlayer = player;
-      const video = this.#videoEl;
+      this.#boundVideo = video;
+      // 结束时撤下字幕层，重播或回退复用已处理的时间轴和译文。
+      let replay = false;
+      const ended = () => {
+        if (
+          video.ended &&
+          this.#managerInstance &&
+          !player.querySelector(".ytp-ad-player-overlay-layout")
+        ) {
+          replay = true;
+          this.#destroyManager();
+          // 被中止的请求不会再写回，重播时允许未完成的句子重新进入队列。
+          if (!this.#asr?.active) {
+            for (const cue of this.#subtitles) {
+              if (cue.isTranslating) {
+                cue.isTranslating = false;
+                cue.translation = cue._finalTranslation || "";
+              }
+            }
+          }
+        }
+      };
+      const resume = () => {
+        if (!video.ended && replay) {
+          replay = false;
+          this.#startManager();
+        }
+      };
       const seeking = () => this.#asr?.beginSeek();
       const seeked = () => this.#asr?.seek();
+      video?.addEventListener("ended", ended);
+      video?.addEventListener("play", resume);
+      video?.addEventListener("seeked", resume);
       video?.addEventListener("seeking", seeking);
       video?.addEventListener("seeked", seeked);
       this.#seekCleanup = () => {
+        video?.removeEventListener("ended", ended);
+        video?.removeEventListener("play", resume);
+        video?.removeEventListener("seeked", resume);
         video?.removeEventListener("seeking", seeking);
         video?.removeEventListener("seeked", seeked);
       };
@@ -1167,6 +1215,18 @@ export class YouTubeCaptionProvider {
    * @returns {void}
    */
   updateSetting({ name, value }) {
+    if (name === "youtubeLayout") {
+      const layoutBySite = normalizeSubtitleLayouts({
+        ...this.#setting.layoutBySite,
+        youtube: value,
+      });
+      if (layoutBySite.youtube === this.#setting.layoutBySite.youtube) return;
+      this.#setting.layoutBySite = layoutBySite;
+      this.#managerInstance?.updateSetting({ layoutBySite });
+      this.#playerUi.updateMenuProps();
+      this.#setting.onSubtitleLayoutChange?.(layoutBySite.youtube);
+      return;
+    }
     if (this.#setting[name] === value) return;
     if (
       [
@@ -1427,6 +1487,7 @@ export class YouTubeCaptionProvider {
       progressed: this.#progressedNum,
       terminologyDirectory: this.#terminologyDirectory,
       formData: {
+        youtubeLayout: this.#setting.layoutBySite.youtube,
         apiSlug,
         segSlug,
         skipAd,
@@ -2164,6 +2225,7 @@ export class YouTubeCaptionProvider {
     if (!this.#subtitles.length) return;
 
     const videoEl = this.#videoEl;
+    if (videoEl?.ended) return;
     if (!videoEl) {
       logger
         .child("subtitle")

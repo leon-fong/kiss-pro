@@ -785,6 +785,11 @@ describe("BilingualSubtitleManager", () => {
     expect(onSubtitlePositionChange).toHaveBeenCalledTimes(1);
     expect(onSubtitlePositionChange).toHaveBeenCalledWith(0.075);
     expect(getCaptionBottom()).toBe(70);
+    for (const youtube of ["split", "stacked"]) {
+      manager.updateSetting({ layoutBySite: { youtube } });
+      expect(getCaptionBottom()).toBe(70);
+      expect(onSubtitlePositionChange).toHaveBeenCalledTimes(1);
+    }
 
     manager.destroy();
   });
@@ -1274,5 +1279,153 @@ describe("lookup panel playback ownership", () => {
     manager = null;
     await tick(10000);
     expect(video.play).not.toHaveBeenCalled();
+  });
+});
+
+describe("YouTube split layout", () => {
+  const split = { layoutBySite: { youtube: "split" } };
+  const stacked = { layoutBySite: { youtube: "stacked" } };
+  const top = () => document.querySelector(".kiss-caption-top");
+  const bottom = () =>
+    document.querySelector(".kiss-caption-paper:not(.kiss-caption-top)");
+  let manager, videoEl, player, onSubtitleTimeWindow;
+  const start = (overrides = {}, translation = "你好") => {
+    videoEl = createVideoElement();
+    player = videoEl.closest(".html5-video-player");
+    videoEl.getBoundingClientRect = () => ({
+      top: 100,
+      left: 20,
+      width: 800,
+      height: 400,
+    });
+    onSubtitleTimeWindow = jest.fn();
+    manager = new BilingualSubtitleManager({
+      videoEl,
+      formattedSubtitles: [{ ...subtitle, translation }],
+      setting: {
+        ...setting,
+        onSubtitleTimeWindow,
+        displayOrder: "translation-first",
+        ...overrides,
+      },
+    });
+    manager.start();
+  };
+  beforeEach(() => apiTranslate.mockReset());
+  afterEach(() => manager.destroy());
+
+  test("switches during pause without translating, resegmenting or moving the original", () => {
+    const save = jest.fn();
+    start({
+      rememberPosition: true,
+      positionRatio: 0.3,
+      onSubtitlePositionChange: save,
+      hoverLookupMode: "on",
+    });
+    const paper = bottom();
+    expect(getCaptionLines()).toEqual(["你好", "hello world"]);
+    expect(getCaptionBottom()).toBe(120);
+    manager.updateSetting({ ...split, blurTranslation: true });
+    expect(top().textContent).toBe("你好");
+    expect(bottom()).toBe(paper);
+    expect(bottom().textContent).toBe("hello world");
+    expect(bottom().querySelectorAll(".kiss-subtitle-word")).toHaveLength(2);
+    expect(bottom().querySelector("p").style.filter).toBe("");
+    const translation = top().querySelector("p");
+    expect(translation.style.filter).toBe("blur(6px)");
+    translation.dispatchEvent(new Event("pointerenter"));
+    expect(translation.style.filter).toBe("");
+    translation.dispatchEvent(new Event("pointerleave"));
+    expect(translation.style.filter).toBe("blur(6px)");
+    manager.updateSetting({
+      translationStyle: "color:red",
+      windowStyle: "background:blue",
+    });
+    expect(top().querySelector("p").style.color).toBe("red");
+    expect(top().querySelector(".kiss-caption-window").style.background).toBe(
+      "blue"
+    );
+    manager.updateSetting({ isBilingual: false });
+    expect(top()).toBeNull();
+    expect(bottom().textContent).toBe("你好");
+    manager.updateSetting({ isBilingual: true });
+    expect(top().textContent).toBe("你好");
+    manager.updateSetting(stacked);
+    expect(top()).toBeNull();
+    expect(getCaptionLines()).toEqual(["你好", "hello world"]);
+    expect(getCaptionBottom()).toBe(120);
+    expect(save).not.toHaveBeenCalled();
+    expect(apiTranslate).not.toHaveBeenCalled();
+    expect(onSubtitleTimeWindow).toHaveBeenCalledTimes(1);
+    expect(videoEl.paused).toBe(true);
+  });
+
+  test("preserves a live translation across layout changes, ad breaks and gaps", async () => {
+    const deferred = createDeferred();
+    apiTranslate.mockReturnValue(deferred.promise);
+    start({}, "");
+    manager.updateSetting(split);
+    expect(top().textContent).toBe("");
+    expect(bottom().textContent).toBe("hello world");
+    deferred.resolve({ trText: "译文" });
+    await deferred.promise;
+    await Promise.resolve();
+    expect(top().textContent).toBe("译文");
+    manager.setIsAdPlaying(true);
+    expect(getCaptionLines()).toEqual([]);
+    manager.setIsAdPlaying(false);
+    expect(top().textContent).toBe("译文");
+    videoEl.currentTime = 1.5;
+    manager.updateSetting(stacked);
+    expect(getCaptionLines()).toEqual([]);
+    manager.updateSetting(split);
+    expect(getCaptionLines()).toEqual([]);
+    videoEl.currentTime = 0.4;
+    videoEl.dispatchEvent(new Event("seeking"));
+    expect(top().textContent).toBe("译文");
+    expect(apiTranslate).toHaveBeenCalledTimes(1);
+    manager.destroy();
+    expect(document.querySelector(".kiss-caption-container")).toBeNull();
+  });
+
+  test("anchors to the picture, avoids title and original, and recovers on fullscreen", async () => {
+    start(split);
+    const header = document.createElement("div");
+    header.className = "ytp-chrome-top";
+    header.getBoundingClientRect = () => ({ bottom: 180 });
+    player.append(header);
+    expect(top().style.top).toBe("120px");
+    expect(top().style.width).toBe("640px");
+    expect(top().style.left).toBe("420px");
+    expect(top().style.pointerEvents).toBe("none");
+    setControlBarVisible(videoEl, true);
+    await waitForMutationObserver();
+    expect(top().style.top).toBe("188px");
+    bottom().getBoundingClientRect = () => ({ height: 40, top: 190 });
+    window.dispatchEvent(new Event("resize"));
+    expect(top().style.visibility).toBe("hidden");
+    expect(bottom().style.display).toBe("block");
+    setControlBarVisible(videoEl, false);
+    await waitForMutationObserver();
+    expect(top().style.top).toBe("120px");
+    expect(top().style.visibility).toBe("visible");
+    videoEl.getBoundingClientRect = () => ({
+      top: 0,
+      left: 0,
+      width: 150,
+      height: 100,
+    });
+    window.dispatchEvent(new Event("resize"));
+    expect(top().style.visibility).toBe("hidden");
+    videoEl.getBoundingClientRect = () => ({
+      top: 0,
+      left: 0,
+      width: 1280,
+      height: 720,
+    });
+    document.dispatchEvent(new Event("fullscreenchange"));
+    expect(top().style.visibility).toBe("visible");
+    expect(top().style.top).toBe("36px");
+    expect(top().style.width).toBe("1024px");
   });
 });

@@ -213,6 +213,7 @@ jest.mock("./BilingualSubtitleManager.js", () => ({
     appendSubtitles = jest.fn();
     repairChunkTranslations = jest.fn();
     setIsAdPlaying = jest.fn();
+    updateSetting = jest.fn();
   },
 }));
 
@@ -378,6 +379,57 @@ describe("YouTubeCaptionProvider acquisition lifecycle", () => {
   afterEach(() => {
     mockProviders.splice(0).forEach((p) => p.destroy());
     document.body.innerHTML = "";
+  });
+
+  test("menu and external layout edits reuse the active manager and teardown the watcher", async () => {
+    const save = jest.fn();
+    const stop = jest.fn();
+    let apply;
+    create({
+      isBilingual: true,
+      onSubtitleLayoutChange: save,
+      watchAppearance: (handler) => {
+        apply = handler;
+        return stop;
+      },
+    });
+    await flushPromises();
+    await flushPromises();
+    expect(props().formData.youtubeLayout).toBe("stacked");
+    const count = eventsToSubtitles.mock.calls.length;
+    props().updateSetting({ name: "youtubeLayout", value: "split" });
+    expect(save).toHaveBeenCalledWith("split");
+    expect(props().formData.youtubeLayout).toBe("split");
+    expect(mockManagers[0].updateSetting).toHaveBeenCalledWith({
+      layoutBySite: { youtube: "split", abcIview: "split" },
+    });
+    apply({
+      layoutBySite: { youtube: "stacked" },
+      translationStyle: "color: red",
+    });
+    expect(props().formData.youtubeLayout).toBe("stacked");
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(mockManagers).toHaveLength(1);
+    expect(mockManagers[0].destroy).not.toHaveBeenCalled();
+    expect(eventsToSubtitles).toHaveBeenCalledTimes(count);
+    provider.destroy();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  test("tears down on playback end and restores captions on replay", async () => {
+    create({ layoutBySite: { youtube: "split" } });
+    await flushPromises();
+    await flushPromises();
+    const video = document.querySelector("video");
+    Object.defineProperty(video, "ended", { value: true, writable: true });
+    video.dispatchEvent(new Event("ended"));
+    expect(mockManagers[0].destroy).toHaveBeenCalledTimes(1);
+    video.ended = false;
+    video.dispatchEvent(new Event("play"));
+    expect(mockManagers).toHaveLength(2);
+    expect(mockManagers[1].formattedSubtitles).toBe(
+      mockManagers[0].formattedSubtitles
+    );
   });
 
   test("cached raw captions and matching bilingual results restore without acquisition or another segmentation call", async () => {

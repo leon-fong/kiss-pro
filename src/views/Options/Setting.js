@@ -50,6 +50,7 @@ import {
   FAB_CLICK_ACTION_MENU,
   FAB_CLICK_ACTION_TRANSLATE,
   FAB_CLICK_ACTION_POPUP,
+  isFabHidden,
   normalizeFabAppearance,
 } from "../../config/fab";
 import { sendBgMsg } from "../../libs/msg";
@@ -313,11 +314,8 @@ export default function Settings() {
     ? popupDefaultView
     : OPT_POPUP_DEFAULT_VIEW_PAGE;
   // 解构 FAB 悬浮球的显隐状态及点击后的默认交互行为
-  const {
-    isHide = false,
-    fabClickAction = FAB_CLICK_ACTION_MENU,
-    hideExceptionList = "",
-  } = fab || {};
+  const { fabClickAction = FAB_CLICK_ACTION_MENU, hideExceptionList = "" } =
+    fab || {};
   const { halfHide } = normalizeFabAppearance(fab);
 
   return (
@@ -688,7 +686,7 @@ export default function Settings() {
           fullWidth
           size="small"
           name="isHide"
-          value={isHide}
+          value={isFabHidden(fab)}
           label={i18n("hide_fab_button")}
           onChange={(e) => {
             updateFab({ isHide: e.target.value });

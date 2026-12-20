@@ -1,3 +1,4 @@
+import { ABC_IVIEW_I18N } from "./locales/abcIview";
 import { TERMINOLOGY_I18N } from "./locales/terminology";
 import { DIAGNOSTICS_I18N } from "./locales/diagnostics";
 import { YOUTUBE_CAPTIONS_I18N } from "./locales/youtubeCaptions";
@@ -31,6 +32,7 @@ export const I18N = {
   ...TERMINOLOGY_I18N,
   ...DIAGNOSTICS_I18N,
   ...YOUTUBE_CAPTIONS_I18N,
+  ...ABC_IVIEW_I18N,
   ...POPUP_I18N,
   ...TOUCH_I18N,
   ...SETTINGS_I18N,
@@ -5871,13 +5873,14 @@ export const I18N = {
     vi: "Độ dài đoạn xử lý AI (200-20000)",
   },
   subtitle_helper_1: {
-    zh: `1、目前仅支持Youtube桌面网站。`,
-    en: `1. Currently only supports Youtube desktop website.`,
-    zh_TW: `1.目前僅支援Youtube桌面網站，且僅支援瀏覽器擴充功能。`,
-    ja: `1. 現在、Youtubeのデスクトップサイトのみサポートしています。`,
-    ko: `1. 현재 Youtube 데스크톱 웹사이트만 지원합니다.`,
-    tr: `1. Şu anda yalnızca Youtube masaüstü web sitesini desteklemektedir.`,
-    vi: "1. Currently only supports Youtube desktop website.",
+    zh: "1、支持 YouTube 桌面网站，Chrome 和 Edge 扩展还支持 ABC iview 点播。",
+    en: "1. Supports YouTube on desktop and ABC iview on demand in Chrome and Edge extensions.",
+    zh_TW:
+      "1、支援 YouTube 桌面網站，Chrome 和 Edge 擴充功能另支援 ABC iview 隨選影片。",
+    ja: "1. YouTube のデスクトップ版と、Chrome・Edge 拡張機能での ABC iview のオンデマンド配信に対応。",
+    ko: "1. 데스크톱 YouTube와 Chrome 및 Edge 확장 프로그램의 ABC iview 주문형 동영상을 지원합니다.",
+    tr: "1. Masaüstü YouTube ve Chrome ile Edge uzantılarında ABC iview isteğe bağlı videoları desteklenir.",
+    vi: "1. Hỗ trợ YouTube trên máy tính và ABC iview theo yêu cầu trên tiện ích Chrome và Edge.",
   },
   subtitle_helper_2: {
     zh: `2、插件内置基础的字幕合并、断句算法，可满足大部分情况。`,

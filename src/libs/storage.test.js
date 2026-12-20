@@ -1096,3 +1096,19 @@ describe("stored icon appearance normalization", () => {
     expect(normalized.iconStyle).toBe("lucide");
   });
 });
+
+test("legacy subtitle settings normalize each site independently", () => {
+  const layouts = (layoutBySite) =>
+    normalizeStoredSetting({
+      version: CURRENT_SETTINGS_VERSION,
+      subtitleSetting: { layoutBySite },
+    }).subtitleSetting.layoutBySite;
+  expect(layouts()).toEqual({ youtube: "stacked", abcIview: "split" });
+  expect(
+    layouts({ youtube: "unknown", abcIview: "stacked", future: "other" })
+  ).toEqual({ youtube: "stacked", abcIview: "split", future: "other" });
+  expect(layouts({ youtube: "split" })).toEqual({
+    youtube: "split",
+    abcIview: "split",
+  });
+});

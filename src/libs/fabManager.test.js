@@ -37,6 +37,13 @@ describe("FabManager temporary shortcut", () => {
     });
   }
 
+  test("starts hidden by default and still responds to Alt+B", () => {
+    createManager({});
+    expect(manager.isVisible).toBe(false);
+    pressShortcut();
+    expect(manager.isVisible).toBe(true);
+  });
+
   test("shows a hidden FAB without changing its configuration", () => {
     const fabConfig = { isHide: true, size: 72, hideExceptionList: "example" };
     createManager(fabConfig);

@@ -1,3 +1,8 @@
+import {
+  subtitleLayoutOptions,
+  normalizeSubtitleLayouts,
+} from "../../config/subtitleLayout";
+import { supportsAbcIview } from "../../config/client";
 import TerminologySelect from "./TerminologySelect";
 import { isApiConfigured } from "../../config/serviceSelection";
 import Box from "@mui/material/Box";
@@ -347,47 +352,56 @@ const colorToHex = (colorStr) => {
 // YouTube 默认字幕容器的最大参考宽度
 const YOUTUBE_CAPTION_CONTAINER_WIDTH = 640;
 
-/**
- * 视频双语字幕预览面板组件
- */
+// 编辑器保留 CSS 原键名，React 预览的 style 需要驼峰命名。
+function previewStyle(css) {
+  return Object.fromEntries(
+    Object.entries(parseCssToObject(css)).map(([key, value]) => [
+      key.startsWith("--")
+        ? key
+        : key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()),
+      value,
+    ])
+  );
+}
+
 function SubtitleStylePreview({
   windowStyle,
   originStyle,
   translationStyle,
   displayOrder,
+  isBilingual,
+  youtubeLayout,
+  showAbc,
 }) {
   const i18n = useI18n();
-
-  const windowCss = useMemo(() => parseCssToObject(windowStyle), [windowStyle]);
-  const originCss = useMemo(() => parseCssToObject(originStyle), [originStyle]);
-  const transCss = useMemo(
-    () => parseCssToObject(translationStyle),
-    [translationStyle]
+  const windowCss = {
+    ...previewStyle(windowStyle),
+    maxWidth: "100%",
+    boxSizing: "border-box",
+  };
+  const original = (
+    <p style={{ ...previewStyle(originStyle), margin: 0 }}>
+      This is an example subtitle
+    </p>
   );
-  const originPreview = (
-    <p style={{ ...originCss, margin: 0 }}>This is an example subtitle</p>
-  );
-  const translationPreview = (
-    <p style={{ ...transCss, margin: 0 }}>
+  const translation = (
+    <p style={{ ...previewStyle(translationStyle), margin: 0 }}>
       {i18n("subtitle_preview_sample", "这是示例字幕文本")}
     </p>
   );
-  return (
+  const preview = (site, split, native = false) => (
     <Box>
       <Typography variant="subtitle2" gutterBottom>
-        {i18n("subtitle_style_preview", "样式预览")}
+        {site} · {i18n("subtitle_style_preview", "样式预览")}
+        {native && " · " + i18n("subtitle_layout_split")}
       </Typography>
       <Box
         sx={{
-          bgcolor: "#ffffff",
+          bgcolor: "#35404d",
           borderRadius: "12px",
-          border: "1px solid",
-          borderColor: "divider",
           overflow: "hidden",
           display: "flex",
           justifyContent: "center",
-          alignItems: "center",
-          height: 120,
         }}
       >
         <Box
@@ -395,27 +409,49 @@ function SubtitleStylePreview({
             containerType: "inline-size",
             width: YOUTUBE_CAPTION_CONTAINER_WIDTH,
             maxWidth: "100%",
-            overflow: "hidden",
+            minHeight: 148,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: split ? "space-between" : "flex-end",
+            alignItems: "center",
             textAlign: "center",
+            py: 1,
+            gap: 3,
           }}
         >
-          {/* 渲染模拟网页上的字幕窗格 */}
-          <div style={{ ...windowCss, textAlign: "center" }}>
-            {displayOrder === "translation-first" ? (
-              <>
-                {translationPreview}
-                {originPreview}
-              </>
-            ) : (
-              <>
-                {originPreview}
-                {translationPreview}
-              </>
-            )}
-          </div>
+          {split ? (
+            <>
+              <div style={windowCss}>{translation}</div>
+              {native ? (
+                <div
+                  style={{
+                    background: "black",
+                    color: "white",
+                    padding: "0 4px",
+                  }}
+                >
+                  This is an example subtitle
+                </div>
+              ) : (
+                <div style={windowCss}>{original}</div>
+              )}
+            </>
+          ) : (
+            <div style={windowCss}>
+              {isBilingual && displayOrder !== "translation-first" && original}
+              {translation}
+              {isBilingual && displayOrder === "translation-first" && original}
+            </div>
+          )}
         </Box>
       </Box>
     </Box>
+  );
+  return (
+    <Stack spacing={2}>
+      {preview("YouTube", isBilingual && youtubeLayout === "split")}
+      {showAbc && preview("ABC iview", true, true)}
+    </Stack>
   );
 }
 
@@ -468,6 +504,11 @@ export default function SubtitleSetting() {
   }, [captionCacheSupported]);
   // 字幕设置 Hook
   const { subtitleSetting, updateSubtitle } = useSubtitle();
+  const youtubeLayout = normalizeSubtitleLayouts(
+    subtitleSetting.layoutBySite
+  ).youtube;
+  const disableOrder =
+    !subtitleSetting.isBilingual || youtubeLayout === "split";
   // 启用的翻译引擎列表与 AI 模型引擎列表
   const { enabledApis, aiEnabledApis, transApis } = useApiList();
   const segmentationApis = (transApis || aiEnabledApis).filter(
@@ -884,6 +925,21 @@ export default function SubtitleSetting() {
                 }
               />
             </SettingsRow>
+            {supportsAbcIview() && (
+              <SettingsRow
+                label="ABC iview"
+                description={i18n("abc_iview_help")}
+              >
+                <SettingsSwitch
+                  checked={subtitleSetting.abcIviewEnabled === true}
+                  disabled={!enabled}
+                  label="ABC iview"
+                  onChange={(abcIviewEnabled) =>
+                    updateSubtitle({ abcIviewEnabled })
+                  }
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={i18n("is_bilingual_view")}>
               <SettingsSwitch
                 checked={isBilingual}
@@ -891,16 +947,33 @@ export default function SubtitleSetting() {
                 onChange={(checked) => updateSubtitle({ isBilingual: checked })}
               />
             </SettingsRow>
+            {isBilingual && (
+              <SettingsRow label={`YouTube · ${i18n("subtitle_layout")}`}>
+                <SettingsSegmented
+                  value={youtubeLayout}
+                  label={i18n("subtitle_layout")}
+                  onChange={(youtube) =>
+                    updateSubtitle({ layoutBySite: { youtube } })
+                  }
+                  items={subtitleLayoutOptions(i18n)}
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={i18n("trans_order")}>
               <SettingsSegmented
                 value={displayOrder}
                 label={i18n("trans_order")}
                 onChange={(value) => updateSubtitle({ displayOrder: value })}
                 items={[
-                  { value: "original-first", label: i18n("original_first") },
+                  {
+                    value: "original-first",
+                    label: i18n("original_first"),
+                    disabled: disableOrder,
+                  },
                   {
                     value: "translation-first",
                     label: i18n("translation_first"),
+                    disabled: disableOrder,
                   },
                 ]}
               />
@@ -1520,6 +1593,9 @@ export default function SubtitleSetting() {
                 originStyle={localOriginStyle}
                 translationStyle={localTransStyle}
                 displayOrder={displayOrder}
+                isBilingual={isBilingual}
+                youtubeLayout={youtubeLayout}
+                showAbc={supportsAbcIview() && subtitleSetting.abcIviewEnabled}
               />
 
               <Divider />

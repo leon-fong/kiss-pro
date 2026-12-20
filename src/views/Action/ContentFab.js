@@ -58,6 +58,7 @@ import {
   FAB_CLICK_ACTION_MENU,
   FAB_CLICK_ACTION_TRANSLATE,
   FAB_CLICK_ACTION_POPUP,
+  isFabHidden,
   normalizeFabAppearance,
 } from "../../config/fab";
 import FloatingButton from "../../components/FloatingButton";
@@ -274,7 +275,7 @@ export function ContentFabContent({
 
   const toggleVisibility = async () => {
     // Matching exceptions invert this global preference on the current page.
-    const isHide = !fab?.isHide;
+    const isHide = !isFabHidden(fab);
     const nextHideOnPage = !hideOnPage;
     setSavingVisibility(true);
     try {

@@ -6,11 +6,21 @@ import { useSetting } from "./Setting";
  * @returns {object} { subtitleSetting, updateSubtitle }
  */
 export function useSubtitle() {
-  const { setting, updateChild } = useSetting();
+  const { setting, updateSetting } = useSetting();
   // 获取当前字幕的设置数据，若未设置则加载系统预设的默认值
   const subtitleSetting = setting?.subtitleSetting || DEFAULT_SUBTITLE_SETTING;
   // 生成专门用于修改全局配置中 subtitleSetting 分支的原子更新方法
-  const updateSubtitle = updateChild("subtitleSetting");
+  const updateSubtitle = (patch) =>
+    updateSetting(({ subtitleSetting: current }) => ({
+      subtitleSetting: {
+        ...current,
+        ...patch,
+        // 在写锁中合并单站偏好，避免过期的设置页覆盖播放器刚写入的其他站点。
+        ...(patch.layoutBySite && {
+          layoutBySite: { ...current.layoutBySite, ...patch.layoutBySite },
+        }),
+      },
+    }));
 
   return { subtitleSetting, updateSubtitle };
 }

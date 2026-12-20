@@ -1,4 +1,5 @@
 import ShadowDomManager from "./shadowDomManager";
+import { isFabHidden } from "../config/fab";
 import { APP_CONSTS } from "../config";
 import ContentFab from "../views/Action/ContentFab";
 import { shortcutRegister } from "./shortcut";
@@ -36,8 +37,7 @@ export class FabManager extends ShadowDomManager {
       },
     });
 
-    // 如果配置没有指明隐藏，则在初始化时自动显示悬浮球
-    if (!fabConfig?.isHide) {
+    if (!isFabHidden(fabConfig)) {
       this.show();
     }
 

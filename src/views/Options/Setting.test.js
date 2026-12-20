@@ -714,6 +714,9 @@ describe("Settings floating button appearance", () => {
     const { container, root } = await renderAppearanceSettings();
 
     try {
+      expect(container.querySelector('input[name="isHide"]').value).toBe(
+        String(fab?.isHide ?? true)
+      );
       expect(container.querySelector('input[name="halfHide"]').value).toBe(
         "true"
       );
