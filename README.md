@@ -1,4 +1,28 @@
-# KISS Translator 简约翻译
+# KISS Pro · v1.0.0
+
+基于 [KISS Translator 简约翻译](https://github.com/fishjar/kiss-translator) 的个人分支，适合用英文节目练听力。桌面版 Chrome 和 Edge 可直接加载解压后的扩展。本分支通过 [GitHub Releases](https://github.com/leon-fong/kiss-pro/releases/latest) 分发，不上架浏览器应用商店。
+
+**[下载 Chrome 版](https://github.com/leon-fong/kiss-pro/releases/download/v1.0.0/kiss-pro-v1.0.0-chrome.zip) · [下载 Edge 版](https://github.com/leon-fong/kiss-pro/releases/download/v1.0.0/kiss-pro-v1.0.0-edge.zip)**
+
+## 本版新增
+
+- **ABC iview 点播字幕**　到「设置 → 字幕翻译」启用 ABC iview，选择翻译服务和目标语言，在节目播放器的 CC 菜单选择 English。底部保留原生英文，顶部显示译文。有完整时间轴时可预翻后续对白。右下角 Settings 左侧的 KISS 图标可以控制本集翻译。
+- **YouTube 上下分离**　在播放器 KISS 菜单或「设置 → 字幕翻译」中开启双语对照，选择「字幕布局 → 上下分离」。默认仍为底部同框。暂停时可随时切换，保留原文位置和已有译文。
+- **网页悬浮按钮默认隐藏**　按左侧 Alt + B 临时呼出，Mac 使用左侧 Option + B。已保存的显示偏好和站点例外继续生效，播放器内的字幕按钮不受影响。
+
+## 本地安装
+
+1. 下载对应浏览器的 ZIP，解压到固定目录。请使用上方的扩展包，GitHub 自动生成的 Source code 是项目源码。
+2. 打开 `chrome://extensions` 或 `edge://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的文件夹。
+3. 刷新已打开的视频页。同一浏览器中只启用一份翻译扩展，避免重复翻译。更新时用新版文件替换原目录内容，然后在扩展管理页点「重新加载」。
+
+[字幕使用说明与验证记录](docs/abc-iview.md) · [更新日志](CHANGELOG.md)
+
+---
+
+## 上游项目 KISS Translator 简约翻译
+
+以下为上游项目介绍。下文中的商店、官网和其他语言的安装链接指向上游版本。
 
 [English](README.en.md) | [中文](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 

@@ -6,7 +6,29 @@ on:
       - "v*"
 
 jobs:
+  # KISS Pro 的本地扩展包经本机构建和验证后上传，避免发布上游网站和其他平台产物。
+  verify-local-release:
+    if: github.repository == 'leon-fong/kiss-pro'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify local extension versions
+        run: |
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const { readFileSync } = require("node:fs");
+          const { version } = require("./package.json");
+          assert.equal(process.env.GITHUB_REF_NAME, "v" + version);
+          assert.equal(require("./public/manifest.json").version, version);
+          assert.ok(readFileSync(".env", "utf8").split(/\r?\n/).includes("REACT_APP_VERSION=" + version));
+          assert.equal(readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/)[0], "## v" + version);
+          NODE
   build:
+    if: github.repository != 'leon-fong/kiss-pro'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
